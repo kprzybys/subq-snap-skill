@@ -15,7 +15,9 @@
   Documents and images, Rate limits, Release notes and TypeSafe errors added; snapshot refreshed.
 - Docs-freshness workflow: the check step now runs under `bash -eo pipefail`. Before, `| tee` swallowed the exit
   code, so changed docs since November never failed the job or opened an issue.
-- Evals: model graders accept `subq-snap-1.3` or `subq-snap-latest`; price grader $0.04.
+- Evals: code-output graders require the pinned `subq-snap-1.3` (jev-to-snap also accepts the alias); price
+  grader $0.04; Jev context fact includes the 262k long-context header.
+- `check_docs.py` exits 2 (job fails, no issue) when pages only failed to fetch; 1 (issue) when a page changed.
 
 ## 0.2.0 — 2026-10-14
 - Example client is now a command: `snap_client.py request.json` (or `-` for stdin) sends one decision and prints

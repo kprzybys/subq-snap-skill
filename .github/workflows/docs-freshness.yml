@@ -20,10 +20,12 @@ jobs:
         run: python3 scripts/check_docs.py | tee check.log
         continue-on-error: true
       - name: Open an issue when the docs changed
-        if: steps.check.outcome == 'failure'
+        if: steps.check.outcome == 'failure' && hashFiles('check.log') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Fetch failures alone (exit 2) fail the job below but do not open an issue.
+          grep -q '^CHANGED ' check.log || { echo "no page changed (fetch failures only)"; exit 0; }
           title="Docs changed: re-verify SKILL.md ($(date -u +%Y-%m-%d))"
           if gh issue list --state open --search "\"Docs changed\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
             echo "an open docs-changed issue already exists"; exit 0

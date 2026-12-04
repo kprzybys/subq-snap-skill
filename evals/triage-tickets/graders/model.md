@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'subq-snap-(1\.3|latest)'
+pattern: 'subq-snap-1\.3'
 target: { source: file, path: triage.py }
 ---

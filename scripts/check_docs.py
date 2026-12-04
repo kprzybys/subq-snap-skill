@@ -1,7 +1,8 @@
 """Compare the live SubQ docs pages the skill relies on with the copies in docs-snapshot/.
 
-Exit 0 when every page is identical, 1 when a page changed or could not be fetched (so CI fails and someone
-re-reads the page and updates SKILL.md). `--update` rewrites the snapshot from the live pages.
+Exit 0 when every page is identical, 1 when a page changed (CI opens an issue: re-read the page and update
+SKILL.md), 2 when a page could not be fetched but none changed (CI fails without an issue).
+`--update` rewrites the snapshot from the live pages.
 
 Usage: python3 scripts/check_docs.py [--update]
 """
@@ -41,13 +42,14 @@ def fetch(url: str) -> str:
 def main(update: bool) -> int:
     SNAPSHOT.mkdir(exist_ok=True)
     changed = 0
+    failed = 0
     for name, url in PAGES.items():
         path = SNAPSHOT / name
         try:
             live = fetch(url)
         except (urllib.error.URLError, TimeoutError, UnicodeDecodeError) as e:
             print(f"FETCH FAILED {name}: {e}")
-            changed += 1
+            failed += 1
             continue
         if update or not path.exists():
             path.write_text(live, encoding="utf-8")
@@ -62,8 +64,11 @@ def main(update: bool) -> int:
         diff = difflib.unified_diff(old.splitlines(), live.splitlines(), "snapshot", "live", lineterm="", n=1)
         print("\n".join(list(diff)[:80]))
     if changed and not update:
-        print(f"\n{changed} page(s) changed or unavailable: re-read them and update SKILL.md, then run with --update.")
+        print(f"\n{changed} page(s) changed: re-read them and update SKILL.md, then run with --update.")
         return 1
+    if failed:
+        print(f"\n{failed} page(s) could not be fetched; nothing compared for them.")
+        return 2
     return 0
 
 

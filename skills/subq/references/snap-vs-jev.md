@@ -24,10 +24,11 @@ for the current versions.
 | Error body (*docs*) | `{"detail": {"error_type", "message"}}` | HTTP status with a JSON body; 413 above 32 MiB |
 | Retry (*docs*) | 429, 5xx (503, 529); no `Retry-After` | 429, 529; honour `retry-after` when present |
 | Median latency (*measured*, 8,631 short cases) | 453 ms | 255 ms |
-| Accuracy (*measured*) | a few points higher on most classification sets; biggest edge where one request must read a lot (SWE-bench file localisation with 10 whole files, ~71k tokens: 87.5%) | cannot take inputs above its context limit |
+| Accuracy (*measured*) | a few points higher on most classification sets; biggest edge where one request must read a lot (SWE-bench file localisation with 10 whole files, ~71k tokens: 87.5%) | could not take that input under the default 64k/32k limits used in October; the 262k long-context header was not tested |
 
 Rules of thumb from those measurements: pick Snap when accuracy or long
-context matters; pick Jev when latency or cost per call matters. Both
+context matters (Jev's 262k long-context mode is untested here); pick Jev when
+latency or cost per call matters. Both
 vendors have shipped new versions since those runs. Thresholds
 tuned for one model do not transfer to the other; recalibrate on your data.
 TypeSafe's own skill (`typesafe-ai`) and docs (https://docs.typesafe.ai/llms.txt)

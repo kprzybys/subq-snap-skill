@@ -104,7 +104,9 @@ Limits and billing from the docs:
   moves to each new version. Pin the version in production, because a new
   version changes probabilities and thresholds need retesting. Retired IDs
   (`subq-snap-preview`, `subq-snap-1.1`, `subq-snap-1.2`) are routed to the
-  current model but keep the old, lower limits; replace them.
+  current model, but the higher limits below apply only to `subq-snap-1.3` and
+  `subq-snap-latest`; the docs give 4 images, 128 questions and 255 options per
+  choice for the preview and 1.1 IDs. Replace retired IDs.
 - 1 to 256 questions per request; question names up to 100 characters.
 - Context window 384K tokens (393,216) per request, state plus questions plus
   images. Over or close to the limit → `400`.
@@ -114,8 +116,8 @@ Limits and billing from the docs:
   depending on resolution (downscale above ~1.6 megapixels). No video: sample
   up to 16 frames.
 - Price: $0.04 per 1M text input tokens, $0.08 per 1M image input tokens,
-  output free. `usage.input_tokens` is what you pay for; `usage.output_tokens`
-  is always 0.
+  output free. `usage.input_tokens` is what you pay for, as one number that
+  does not split text from image tokens; `usage.output_tokens` is always 0.
 - Rate limits are per organisation across all its keys (default for
   `subq-snap-1.3`: 1,200 requests and 6M tokens per minute, 100 concurrent).
   An alias does not use the separate limits of the model it points to.
@@ -219,12 +221,13 @@ lookups and arithmetic in code; ask the model only for what code cannot decide.
 Snap and Jev speak the same `POST /v1/systemone` contract (`model`, `state`,
 named noul / choice / score `questions`); images and Jev's `box` questions are
 sent differently. For text, switching is a change of URL
-(`api.typesafe.ai` vs `api.subq.ai`), model ID (`jev-latest` vs
-`subq-snap-1.3`) and key variable (`TYPESAFE_API_KEY` vs `SUBQ_API_KEY`),
+(`api.typesafe.ai` vs `api.subq.ai`), model ID (`jev-1.14.0` vs
+`subq-snap-1.3`; aliases `jev-latest` / `subq-snap-latest`) and key variable (`TYPESAFE_API_KEY` vs `SUBQ_API_KEY`),
 but limits, price, error body and retry codes differ and thresholds do not
 transfer. Rule of thumb from the author's October 2026 benchmarks (older
-versions of both): Snap for accuracy and long context; Jev for latency and cost
-per call.
+versions of both): Snap for accuracy and for long context without extra
+headers (Jev reaches 262k only with its long-context header, not part of those
+runs); Jev for latency and cost per call.
 
 **Before migrating between them or choosing one, read
 `references/snap-vs-jev.md`** in this skill's directory: the side-by-side table
@@ -238,7 +241,7 @@ accuracy.
 3. Send one request per state with all independent questions; parse `answers` by question name; keep `usage.input_tokens` and latency.
 4. Handle errors as in the table: fix `400`/`422`, retry `429`/`5xx` with backoff, stop on `401`/`402`/`403`.
 5. Evaluate on labelled cases; set thresholds; route the uncertain remainder to a person.
-6. Estimate cost from measured `input_tokens` × $0.04 per 1M (images at $0.08) before scaling up.
+6. Estimate cost before scaling up: text-only requests cost measured `input_tokens` × $0.04 per 1M. With images, `usage` does not show the image share, so bound it: image count × 66–1,600 tokens × $0.08 per 1M, plus the rest at $0.04.
 
 When something fails, inspect the exact state, questions, answers and
 composition, and separate missing evidence, model errors, code errors and
