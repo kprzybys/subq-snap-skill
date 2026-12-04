@@ -5,11 +5,11 @@ A [Claude Code](https://claude.com/claude-code) plugin for developers who want t
 
 ## What SubQ Snap is
 
-SubQ Snap (`subq-snap-preview`) is a **decision model**, not a text generator. You send it a `state` (text, JSON,
-or up to 4 images) and named questions of three types, and it returns typed answers with probabilities:
+SubQ Snap (`subq-snap-1.3`) is a **decision model**, not a text generator. You send it a `state` (text, JSON,
+and up to 16 images) and named questions of three types, and it returns typed answers with probabilities:
 
 - **noul**: a yes/no question, answered with the probability of "yes";
-- **choice**: pick one of 2–255 named options, answered with the option, a probability per option and a confidence;
+- **choice**: pick one of 2–10,000 named options, answered with the option, a probability per option and a confidence;
 - **score**: a position on 2–10 ordered levels, answered with a probability-weighted score.
 
 Your code owns the workflow and uses the probabilities to decide what happens next. It is the same request
@@ -37,7 +37,7 @@ Request the agent builds (one per ticket, three questions about the same state):
 
 ```json
 {
-  "model": "subq-snap-preview",
+  "model": "subq-snap-1.3",
   "state": "Customer writes: my invoice shows a charge I never approved and the app crashes on login.",
   "questions": {
     "urgent":   { "type": "noul",   "instructions": "Does this ticket need a response within the hour?",
@@ -102,9 +102,9 @@ Each scenario: the situation, the Snap question(s), and what the agent or a hook
    the claim is reworded as unverified. With Jev this separated supported from unsupported claims in 34 of 34 cases
    in a one-session trial, in about 260 ms per claim.
 5. **Tagging thousands of notes, mails or messages** (classification measured on public datasets; your labels
-   untested). A **choice** from a closed label list and a **score** for urgency, in batches, at $0.05 per 1M input
-   tokens: a thousand 500-token notes cost about 2.5 cents. The agent gets a ready list instead of reading everything,
-   and Snap gave identical answers on repeated identical requests within a day in our runs.
+   untested). A **choice** from a closed label list and a **score** for urgency, in batches, at $0.04 per 1M input
+   tokens: a thousand 500-token notes cost about 2 cents. The agent gets a ready list instead of reading everything,
+   and Snap Preview gave identical answers on repeated identical requests within a day in our runs.
 6. **Does a docs change touch the API contract?** (idea). The weekly docs-freshness workflow in this repository
    only diffs pages. A **noul** over the diff, "does this change alter the request or response contract, limits or
    pricing?", would separate wording changes from ones that need an edit to the skill.
@@ -116,24 +116,27 @@ And Snap only judges: writing the summary, the commit message or the explanation
 ## Install
 
 ```bash
-claude plugin marketplace add kprzybys/subq-skills
-claude plugin install subq@subq-skills
+claude plugin marketplace add kprzybys/subq-snap-skill
+claude plugin install subq@subq-snap-skill
 ```
 
 Then just ask, for example "Use SubQ Snap to route support tickets by team, with human review for uncertain
 cases", or invoke the skill explicitly with `/subq:subq`. The key is read from the `SUBQ_API_KEY` environment
 variable; the skill never asks you to paste it.
 
-Update later with `claude plugin marketplace update subq-skills` and `claude plugin update subq@subq-skills`.
+Update later with `claude plugin marketplace update subq-snap-skill` and `claude plugin update subq@subq-snap-skill`.
+
+Installed before 0.3.0 under the old name? The repository was renamed from `subq-skills`: remove the old
+marketplace (`claude plugin marketplace remove subq-skills`) and add it again with the commands above.
 
 > **Disclosure.** Not affiliated with Subquadratic or TypeSafe. The author is an early tester of SubQ Snap and takes
 > part in SubQ's Snap creator challenge (which has prizes). The live docs (https://docs.subq.ai/llms.txt) are the
-> source of truth; the skill carries only facts verified against them or measured by the author in October 2026
-> ([snap-vs-jev-swe](https://github.com/kprzybys/snap-vs-jev-swe)).
+> source of truth; the skill carries only facts verified against them (last in December 2026, Snap 1.3) or measured
+> by the author in October 2026 on Snap Preview and Jev 1.13 ([snap-vs-jev-swe](https://github.com/kprzybys/snap-vs-jev-swe)).
 
 ## Development
 
-To work on the skill, add the marketplace from a local clone (`claude plugin marketplace add ./subq-skills`);
+To work on the skill, add the marketplace from a local clone (`claude plugin marketplace add ./subq-snap-skill`);
 Claude Code then reads the files from disk.
 
 - **Tests and lint**: `cd skills/subq/examples && python3 -m unittest test_snap_client`, and

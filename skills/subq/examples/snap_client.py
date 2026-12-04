@@ -15,7 +15,7 @@ Usage from code:
 Rules the client follows (see https://docs.subq.ai/markdown/endpoints/decisions-api.md):
 - explicit timeout; a timed-out or dropped connection has an unknown outcome and is retried,
   which is safe because a decision request has no side effects;
-- 429 and 5xx are retried with exponential backoff and full jitter, bounded attempts;
+- 429 and 5xx (503, 529) are retried with exponential backoff and full jitter, bounded attempts;
 - 400 / 401 / 402 / 403 / 422 are not retried: they need a fixed request, key or credits;
 - redirects are never followed: urllib would otherwise resend the Authorization header to the new host;
 - the error body is {"detail": {"error_type", "message"}}.
@@ -38,7 +38,7 @@ from collections.abc import Callable
 from typing import Any
 
 URL = "https://api.subq.ai/v1/systemone"
-MODEL = "subq-snap-preview"
+MODEL = "subq-snap-1.3"
 
 
 class SnapError(Exception):

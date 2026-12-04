@@ -3,20 +3,19 @@ title: Decisions API
 description: Turn text or structured state into typed decisions with probabilities and confidence.
 ---
 
-> Status: Public preview
-
 Use the Decisions API for fast, structured judgments rather than generated
 text. It evaluates a `state` and optional images, then returns typed answers and
 probabilities your code can use directly.
-
-`subq-snap-preview` is a System One model built for routing, guardrails, triage,
-and other fast decisions.
 
 ```text
 POST /v1/systemone
 ```
 
-## Make a decision
+For a walkthrough of question types, see
+[Make a decision](/using-the-api/make-a-decision/). To generate text, see
+[Generate text](/using-the-api/generate-text/).
+
+## Example
 
 ```bash title="cURL"
 curl --request POST \
@@ -25,7 +24,7 @@ curl --request POST \
   --header 'Content-Type: application/json' \
   --data @- <<'EOF'
 {
-  "model": "subq-snap-preview",
+  "model": "subq-snap-1.3",
   "state": "Patient with asthma reports a sore throat, fever since yesterday, and shortness of breath walking to the kitchen this morning.",
   "questions": {
     "escalate": {
@@ -101,7 +100,7 @@ const response = await fetch(`${baseURL}/systemone`, {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    model: "subq-snap-preview",
+    model: "subq-snap-1.3",
     state,
     questions,
   }),
@@ -132,10 +131,9 @@ console.log(`Respond:  ${respondWithin}`);
 ```
 
 ```py title="Python"
-import json
 import os
-import urllib.error
-import urllib.request
+
+import httpx2  # pip install httpx2
 
 base_url = "https://api.subq.ai/v1"
 
@@ -176,30 +174,22 @@ questions = {
     },
 }
 
-request = urllib.request.Request(
+response = httpx2.post(
     f"{base_url}/systemone",
-    method="POST",
-    headers={
-        "Authorization": f"Bearer {os.environ['SUBQ_API_KEY']}",
-        "Content-Type": "application/json",
+    headers={"Authorization": f"Bearer {os.environ['SUBQ_API_KEY']}"},
+    json={
+        "model": "subq-snap-1.3",
+        "state": state,
+        "questions": questions,
     },
-    data=json.dumps(
-        {
-            "model": "subq-snap-preview",
-            "state": state,
-            "questions": questions,
-        }
-    ).encode(),
+    timeout=60,
 )
-
-try:
-    with urllib.request.urlopen(request, timeout=60) as response:
-        result = json.load(response)
-except urllib.error.HTTPError as error:
-    detail = json.load(error)["detail"]
+result = response.json()
+if response.is_error:
+    detail = result["detail"]
     raise RuntimeError(
-        f"{error.code} {detail['error_type']}: {detail['message']}"
-    ) from error
+        f"{response.status_code} {detail['error_type']}: {detail['message']}"
+    )
 
 answers = result["answers"]
 escalate = answers["escalate"]["noul"]
@@ -222,33 +212,16 @@ print(
 print(f"Respond:  {respond_within}")
 ```
 
-### Building reliable decision workflows
-
-Keep your code in charge. Rules you can write down belong in code. Ask the
-model only for the judgment code can't make, then let code decide what happens
-next.
-
-- **One judgment per question.** Split a broad question into narrow ones, like
-  the gate, owner, and deadline above. Code then combines the answers.
-- **Ask related questions together.** Questions about the same `state` go in
-  one request, so the state is sent once.
-- **Send only what the decision needs.** Trim `state` to the relevant fields,
-  and name the field an instruction is about.
-- **Set thresholds from your own data.** Run the questions over cases you've
-  already labeled and choose cutoffs from the results.
-- **Send uncertain or high-impact cases to a person.** Outputs can vary between
-  requests, so route low `confidence`, a noul near `0.5`, or a costly mistake
-  to review.
-- **Retry `429` and `5xx` with backoff.** Fix a `400` or `422` before resending;
-  a retry won't change it.
-
 ## Request
 
 The JSON body requires:
 
-- `model` — use `subq-snap-preview`.
-- `state` — the text, object, or array to evaluate.
-- `questions` — 1–16 named noul, choice, or score questions. Each uses
+- `model` — a decision model ID, such as `subq-snap-1.3`. See
+  [Models](/using-the-api/models/).
+- `state` — the text, object, or array to evaluate. To ask about a document,
+  send its text. See
+  [Documents and images](/using-the-api/documents-and-images/).
+- `questions` — 1–256 named noul, choice, or score questions. Each uses
   `instructions` and type-specific `criteria`, which can contain strings,
   objects, or arrays. Answer keys match the question names, which can be up to
   100 characters.
@@ -256,9 +229,14 @@ The JSON body requires:
 The request must fit the model's 384K-token (393,216) context window. A request
 over the limit, or close to it, fails with `400`.
 
+The question, option, and image limits on this page apply to `subq-snap-1.3`
+and `subq-snap-latest`. The retired IDs `subq-snap-1.1` and `subq-snap-preview`
+keep the earlier limits: 4 images, 128 questions, and 255 options per choice
+question.
+
 Optional:
 
-- `images` — up to 4 images to evaluate alongside `state`. See
+- `images` — up to 16 images to evaluate alongside `state`. See
   [Images](#images).
 
 ### Noul
@@ -268,7 +246,7 @@ to `1`. Optional `criteria.true` and `criteria.false` describe both outcomes.
 
 ### Choice
 
-A choice selects one named option. Define 2–255 options in `criteria`; each
+A choice selects one named option. Define 2–10,000 options in `criteria`; each
 option's description may be `null`. The answer includes `choice`, a probability
 for every option, and `confidence`.
 
@@ -280,6 +258,8 @@ A score uses 2–10 ordered levels. The answer includes a probability-weighted
 
 ### Images
 
+Send each image as an object:
+
 ```json
 {
   "images": [
@@ -289,192 +269,14 @@ A score uses 2–10 ordered levels. The answer includes a probability-weighted
 ```
 
 - `mediaType` — `image/png`, `image/jpeg`, or `image/webp`.
-- `base64` — the file bytes as one line of base64, without a `data:` prefix.
-  URLs, `data:` URLs, and bare base64 strings fail the request.
-- Send up to 4 images. Each image can be up to 4 MiB decoded, with an 8 MiB
-  decoded total.
-- Each image uses about 64–256 image tokens, not the base64 text. These tokens
-  and the request text count toward the model's context window. The request
-  body can be up to 13 MiB.
-- Video is not supported. Sample up to 4 frames and send them as images.
+- `base64` — the file bytes as one line of base64. No URL and no `data:`
+  prefix.
+- Send up to 16 images. Each can be up to 4 MiB decoded, with an 8 MiB decoded
+  total. The whole request body can be up to 13 MiB. Image tokens count toward
+  the context window.
 
-```ts title="TypeScript"
-import { readFileSync } from "node:fs";
-
-const baseURL = "https://api.subq.ai/v1";
-
-// The ticket note. The photo carries the rest: which device, and what shape it is.
-const state = "The number row stopped working.";
-
-// Plain base64 of the file bytes. No data: URL prefix.
-// PNG, JPEG, or WebP, at most 4 MiB decoded per image.
-const photo = readFileSync("./keyboard.jpg").toString("base64");
-
-// One question per judgment. Every question sees the note and every image.
-const questions = {
-  shows_keyboard: {
-    type: "noul",
-    instructions: "Does the photo show a keyboard?",
-    criteria: {
-      true: "A keyboard is the main object",
-      false: "No keyboard is visible",
-    },
-  },
-  layout: {
-    type: "choice",
-    instructions: "Which keyboard layout is in the photo?",
-    criteria: {
-      full_size: "Desktop keyboard with a numeric keypad",
-      tenkeyless: "Desktop keyboard with no numeric keypad",
-      laptop: "Built into a laptop",
-      not_a_keyboard: null,
-    },
-  },
-  wear: {
-    type: "score",
-    instructions: "How worn does the keyboard look?",
-    criteria: ["Looks new", "Everyday wear", "Replace it"],
-  },
-};
-
-const response = await fetch(`${baseURL}/systemone`, {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${process.env.SUBQ_API_KEY}`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    model: "subq-snap-preview",
-    state,
-    images: [{ mediaType: "image/jpeg", base64: photo }],
-    questions,
-  }),
-});
-
-if (!response.ok) {
-  const error = await response.json();
-  throw new Error(
-    `${response.status} ${error.detail.error_type}: ${error.detail.message}`,
-  );
-}
-
-const result = await response.json();
-const { shows_keyboard, layout, wear } = result.answers;
-
-// A photo that is not a keyboard, or an unsure layout, goes back to the employee.
-if (
-  shows_keyboard.noul < 0.5 ||
-  layout.confidence < 0.6 ||
-  layout.choice === "not_a_keyboard"
-) {
-  console.log("Ask for a clearer photo of the keyboard.");
-} else {
-  const condition = wear.legend[String(Math.round(wear.score))];
-  console.log(`Keyboard: ${layout.choice} (${condition})`);
-}
-```
-
-```py title="Python"
-import base64
-import json
-import os
-import urllib.error
-import urllib.request
-from pathlib import Path
-
-base_url = "https://api.subq.ai/v1"
-
-# The ticket note. The photo carries the rest: which device, and what shape it is.
-state = "The number row stopped working."
-
-# Plain base64 of the file bytes. No data: URL prefix.
-# PNG, JPEG, or WebP, at most 4 MiB decoded per image.
-photo = base64.b64encode(Path("./keyboard.jpg").read_bytes()).decode("ascii")
-
-# One question per judgment. Every question sees the note and every image.
-questions = {
-    "shows_keyboard": {
-        "type": "noul",
-        "instructions": "Does the photo show a keyboard?",
-        "criteria": {
-            "true": "A keyboard is the main object",
-            "false": "No keyboard is visible",
-        },
-    },
-    "layout": {
-        "type": "choice",
-        "instructions": "Which keyboard layout is in the photo?",
-        "criteria": {
-            "full_size": "Desktop keyboard with a numeric keypad",
-            "tenkeyless": "Desktop keyboard with no numeric keypad",
-            "laptop": "Built into a laptop",
-            "not_a_keyboard": None,
-        },
-    },
-    "wear": {
-        "type": "score",
-        "instructions": "How worn does the keyboard look?",
-        "criteria": ["Looks new", "Everyday wear", "Replace it"],
-    },
-}
-
-request = urllib.request.Request(
-    f"{base_url}/systemone",
-    method="POST",
-    headers={
-        "Authorization": f"Bearer {os.environ['SUBQ_API_KEY']}",
-        "Content-Type": "application/json",
-    },
-    data=json.dumps(
-        {
-            "model": "subq-snap-preview",
-            "state": state,
-            "images": [{"mediaType": "image/jpeg", "base64": photo}],
-            "questions": questions,
-        }
-    ).encode(),
-)
-
-try:
-    with urllib.request.urlopen(request, timeout=60) as response:
-        result = json.load(response)
-except urllib.error.HTTPError as error:
-    detail = json.load(error)["detail"]
-    raise RuntimeError(
-        f"{error.code} {detail['error_type']}: {detail['message']}"
-    ) from error
-
-answers = result["answers"]
-shows_keyboard = answers["shows_keyboard"]["noul"]
-layout = answers["layout"]
-wear = answers["wear"]
-
-# A photo that is not a keyboard, or an unsure layout, goes back to the employee.
-if (
-    shows_keyboard < 0.5
-    or layout["confidence"] < 0.6
-    or layout["choice"] == "not_a_keyboard"
-):
-    print("Ask for a clearer photo of the keyboard.")
-else:
-    condition = wear["legend"][str(round(wear["score"]))]
-    print(f"Keyboard: {layout['choice']} ({condition})")
-```
-
-### cURL with an image
-
-`openssl base64 -A` writes the file as one line. The heredoc is unquoted so the
-shell encodes the file before the request is sent. Shrink the photo first so
-the decoded file stays under 4 MiB.
-
-```bash
-curl -sS -X POST https://api.subq.ai/v1/systemone \
-  -H "Authorization: Bearer $SUBQ_API_KEY" \
-  -H "Content-Type: application/json" \
-  --data-binary @- <<EOF
-{"model":"subq-snap-preview","state":"The number row stopped working.","images":[{"mediaType":"image/jpeg","base64":"$(openssl base64 -A -in keyboard.jpg)"}],"questions":{"shows_keyboard":{"type":"noul","instructions":"Does the photo show a keyboard?","criteria":{"true":"A keyboard is the main object","false":"No keyboard is visible"}},"layout":{"type":"choice","instructions":"Which keyboard layout is in the photo?","criteria":{"full_size":"Desktop keyboard with a numeric keypad","tenkeyless":"Desktop keyboard with no numeric keypad","laptop":"Built into a laptop","not_a_keyboard":null}},"wear":{"type":"score","instructions":"How worn does the keyboard look?","criteria":["Looks new","Everyday wear","Replace it"]}}}
-EOF
-```
+See [Documents and images](/using-the-api/documents-and-images/#images) for
+examples and image cost.
 
 An invalid image fails with `422` `validation_error`. A file over 4 MiB:
 
@@ -482,24 +284,21 @@ An invalid image fails with `422` `validation_error`. A file over 4 MiB:
 {
   "detail": {
     "error_type": "validation_error",
-    "message": "images/0: image must not exceed 4 MiB decoded."
+    "message": "images/0: image over 4 MiB"
   }
 }
 ```
 
 Bytes that do not match `mediaType` fail the same way:
 `images/0: image bytes must match the PNG, JPEG, or WebP mediaType.` The same
-status covers a URL or `data:` prefix, a bad decode, more than 4 images, or more
+status covers a URL or `data:` prefix, a bad decode, more than 16 images, or more
 than 8 MiB decoded in total.
-
-Stored decisions include their images and follow your
-[data-retention policy](/using-the-api/data-retention/).
 
 ## Response
 
 ```json
 {
-  "model": "subq-snap-preview",
+  "model": "subq-snap-1.3",
   "answers": {
     "escalate": {
       "type": "noul",
@@ -541,6 +340,9 @@ Stored decisions include their images and follow your
 
 You pay only for input tokens; `output_tokens` is always `0`.
 
+Stored decisions, including images, follow the
+[data-retention policy](/using-the-api/data-retention/).
+
 ## Errors
 
 Errors use a `detail` object:
@@ -558,11 +360,9 @@ Errors use a `detail` object:
 - `401` — missing or invalid credentials.
 - `402` — insufficient credits.
 - `403` — the API key cannot use the requested model.
-- `422` — invalid request (including an invalid or oversized image) or a model
-  that is not a decision model.
+- `422` — invalid request (including an invalid or oversized image, or more
+  images, questions, or options than the limits above) or a model that is not
+  a decision model.
 - `429` — rate limit exceeded.
 - `5xx` — server error. `503` means the service is temporarily unavailable.
-
-To extract fields
-rather than make a decision, use
-[Structured outputs](/using-the-api/structured-outputs/).
+  `529` (`overloaded_error`) means the service is overloaded; back off and retry.

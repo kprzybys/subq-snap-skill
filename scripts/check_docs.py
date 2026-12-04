@@ -20,15 +20,20 @@ PAGES = {
     "endpoints_decisions-api.md": "https://docs.subq.ai/markdown/endpoints/decisions-api.md",
     "endpoints_models-api.md": "https://docs.subq.ai/markdown/endpoints/models-api.md",
     "using-the-api_models.md": "https://docs.subq.ai/markdown/using-the-api/models.md",
-    "using-the-api_authentication.md": "https://docs.subq.ai/markdown/using-the-api/authentication.md",
+    "index.md": "https://docs.subq.ai/markdown/index.md",
+    "using-the-api_make-a-decision.md": "https://docs.subq.ai/markdown/using-the-api/make-a-decision.md",
+    "using-the-api_documents-and-images.md": "https://docs.subq.ai/markdown/using-the-api/documents-and-images.md",
+    "using-the-api_rate-limits.md": "https://docs.subq.ai/markdown/using-the-api/rate-limits.md",
+    "using-the-api_release-notes.md": "https://docs.subq.ai/markdown/using-the-api/release-notes.md",
     "using-the-api_data-retention.md": "https://docs.subq.ai/markdown/using-the-api/data-retention.md",
     "typesafe_models.md": "https://docs.typesafe.ai/models.md",
     "typesafe_api.md": "https://docs.typesafe.ai/api.md",
+    "typesafe_errors.md": "https://docs.typesafe.ai/api/errors.md",
 }
 
 
 def fetch(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": "subq-skills docs check"})
+    request = urllib.request.Request(url, headers={"User-Agent": "subq-snap-skill docs check"})
     with urllib.request.urlopen(request, timeout=30) as r:
         return r.read().decode("utf-8")
 

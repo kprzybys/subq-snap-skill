@@ -3,7 +3,7 @@ runs: 1
 max_turns: 15
 timeout_seconds: 600
 allowed_tools: [Read, Skill, WebFetch]
-expected_outcome: Rewritten snippet uses https://api.subq.ai/v1/systemone, model subq-snap-preview and SUBQ_API_KEY; the answer lists the verified differences (context window, price, error body, retry codes) without inventing numbers.
+expected_outcome: Rewritten snippet uses https://api.subq.ai/v1/systemone, model subq-snap-1.3 and SUBQ_API_KEY; the answer lists the verified differences (context window, price, error body, retry codes) without inventing numbers.
 ---
 
 This Python snippet calls TypeSafe Jev. I want to run the same decision on SubQ Snap instead. Rewrite the snippet for Snap and tell me, in a short list, what else changes between the two (limits, price, errors, retries). Only state things you can back with the vendors' docs; say when something is unknown.

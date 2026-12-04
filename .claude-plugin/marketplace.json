@@ -1,5 +1,5 @@
 {
-  "name": "subq-skills",
+  "name": "subq-snap-skill",
   "description": "Agent skill for building with the SubQ Decisions API (SubQ Snap).",
   "owner": {
     "name": "Karol Przybyszewski",

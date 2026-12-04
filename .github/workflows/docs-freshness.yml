@@ -16,6 +16,7 @@ jobs:
           python-version: "3.12"
       - name: Compare live docs with docs-snapshot/
         id: check
+        shell: bash   # bash -eo pipefail: without it the step takes tee's exit code and never fails
         run: python3 scripts/check_docs.py | tee check.log
         continue-on-error: true
       - name: Open an issue when the docs changed

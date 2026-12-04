@@ -17,7 +17,7 @@ import snap_client
 from snap_client import SnapError, decide
 
 OK = {
-    "model": "subq-snap-preview",
+    "model": "subq-snap-1.3",
     "answers": {"q": {"type": "noul", "noul": 0.9}},
     "usage": {"input_tokens": 10, "output_tokens": 0},
 }
@@ -59,19 +59,25 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(self.call(fake), OK)
         request, timeout_s = fake.requests[0]
         self.assertEqual(request.full_url, snap_client.URL)
-        expected = {"model": "subq-snap-preview", "state": "state", "questions": QUESTIONS}
+        expected = {"model": "subq-snap-1.3", "state": "state", "questions": QUESTIONS}
         self.assertEqual(json.loads(request.data), expected)
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
         self.assertEqual(timeout_s, 60.0)
         self.assertEqual(self.sleeps, [])
 
     def test_429_and_5xx_are_retried_with_backoff(self):
-        rate_limited = http_error(429, {"detail": {"error_type": "rate_limit", "message": "slow down"}})
+        rate_limited = http_error(429, {"detail": {"error_type": "rate_limit_error", "message": "slow down"}})
         fake = FakeOpen(rate_limited, http_error(503), OK)
         self.assertEqual(self.call(fake), OK)
         self.assertEqual(len(fake.requests), 3)
         self.assertEqual(len(self.sleeps), 2)
         self.assertTrue(all(0 <= s <= 2 for s in self.sleeps))
+
+    def test_529_overloaded_is_retried(self):
+        overloaded = http_error(529, {"detail": {"error_type": "overloaded_error", "message": "overloaded"}})
+        fake = FakeOpen(overloaded, OK)
+        self.assertEqual(self.call(fake), OK)
+        self.assertEqual(len(fake.requests), 2)
 
     def test_422_is_not_retried_and_maps_the_detail_body(self):
         fake = FakeOpen(http_error(422, {"detail": {"error_type": "validation_error", "message": "questions/q: bad"}}))

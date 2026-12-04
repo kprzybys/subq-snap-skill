@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: 'subq-snap-preview'
+pattern: 'subq-snap-(1\.3|latest)'
 ---

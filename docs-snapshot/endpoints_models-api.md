@@ -54,15 +54,15 @@ the endpoint that supports that model.
   "object": "list",
   "data": [
     {
-      "id": "subq-preview",
-      "name": "SubQ Preview",
+      "id": "subq-savant-1.4",
+      "name": "SubQ Savant 1.4",
       "object": "model",
       "created": 0,
       "owned_by": "subquadratic"
     },
     {
-      "id": "subq-snap-preview",
-      "name": "SubQ Snap Preview",
+      "id": "subq-snap-1.3",
+      "name": "SubQ Snap 1.3",
       "object": "model",
       "created": 0,
       "owned_by": "subquadratic"
@@ -71,4 +71,4 @@ the endpoint that supports that model.
 }
 ```
 
-For current model capabilities and preview constraints, see [Models](/using-the-api/models/).
+For each model's endpoints, inputs, and pricing, see [Models](/using-the-api/models/).
